@@ -229,7 +229,9 @@ impl ReadTopic {
                         Ok(message) => match self.decoder.decode(message.payload()).await {
                             Ok(data) => {
                                 let data_value = data.value;
-                                if !ReadTopic::same_index(&self.sal_index, &data_value) {
+                                if self.sal_index.is_some()
+                                    && !ReadTopic::same_index(&self.sal_index, &data_value)
+                                {
                                     log::debug!(
                                         "Received data for a different index for {}. Expected {:?}, received {:?}. Discarding.",
                                         self.topic_name,
