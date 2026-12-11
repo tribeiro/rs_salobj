@@ -16,6 +16,7 @@ use rdkafka::{
 };
 use schema_registry_converter::async_impl::avro::AvroDecoder;
 use std::collections::VecDeque;
+use tokio::time;
 
 // Default value for the ``queue_len`` constructor argument.
 const DEFAULT_QUEUE_LEN: usize = 100;
@@ -47,6 +48,7 @@ pub struct ReadTopic {
     consumer: KafkaResult<StreamConsumer>,
     decoder: AvroDecoder,
     sal_index: Option<i32>,
+    started: bool,
 }
 
 impl BaseTopic for ReadTopic {}
@@ -114,7 +116,19 @@ impl ReadTopic {
             current_data: None,
             decoder: SalInfo::make_decoder(),
             sal_index,
+            started: false,
         }
+    }
+
+    pub async fn start(&mut self) {
+        if !self.started {
+            let _ = time::timeout(
+                Duration::from_millis(100),
+                self.pool(Duration::from_secs(1)),
+            )
+            .await;
+        }
+        self.started = true;
     }
 
     /// Get the name of the topic.
