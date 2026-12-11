@@ -51,6 +51,10 @@ impl RemoteCommand {
         self.command_writer.get_seq_num()
     }
 
+    pub async fn start(&mut self) {
+        self.ack_reader.start().await;
+    }
+
     pub async fn run<'b>(
         &mut self,
         parameters: &mut Record<'b>,
