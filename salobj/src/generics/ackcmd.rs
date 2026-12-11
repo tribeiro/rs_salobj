@@ -1,6 +1,6 @@
 use base_topic_derive::{add_sal_topic_fields, BaseSALTopic};
 
-#[add_sal_topic_fields(indexed)]
+#[add_sal_topic_fields]
 #[derive(Debug, Default, Deserialize, Serialize, BaseSALTopic)]
 pub struct AckCmd {
     /// Acknowledgement code.
@@ -17,6 +17,9 @@ pub struct AckCmd {
     cmdtype: i32,
     /// Estimated timeout for the command.
     timeout: f64,
+    /// Optional salIndex
+    #[serde(rename = "salIndex", skip_serializing_if = "Option::is_none")]
+    sal_index: Option<i32>,
 }
 
 impl AckCmd {
@@ -43,5 +46,10 @@ impl AckCmd {
 
     pub fn get_cmdtype(&self) -> i32 {
         self.cmdtype
+    }
+
+    pub fn with_sal_index(mut self, sal_index: i32) -> Self {
+        self.sal_index = Some(sal_index);
+        self
     }
 }
