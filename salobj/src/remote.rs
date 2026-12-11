@@ -63,16 +63,13 @@ impl Remote {
         let commands: RemoteCommandSet = if readonly {
             HashMap::new()
         } else {
-            sal_info
-                .get_command_names()
-                .into_iter()
-                .map(|command_name| {
-                    (
-                        command_name.to_owned(),
-                        RemoteCommand::new(&command_name, domain, &sal_info),
-                    )
-                })
-                .collect()
+            let mut commands: RemoteCommandSet = HashMap::new();
+            for command_name in sal_info.get_command_names().into_iter() {
+                let mut remote_command = RemoteCommand::new(&command_name, domain, &sal_info);
+                remote_command.start().await;
+                commands.insert(command_name.to_string(), remote_command);
+            }
+            commands
         };
 
         let events: ReadTopicSet = sal_info
