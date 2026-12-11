@@ -1,6 +1,18 @@
 use base_topic_derive::{add_sal_topic_fields, BaseSALTopic};
+use serde::Serializer;
 
-#[add_sal_topic_fields(indexed)]
+fn serialize_some_i32<S>(val: &Option<i32>, serializer: S) -> Result<S::Ok, S::Error>
+where
+    S: Serializer,
+{
+    match val {
+        Some(v) => serializer.serialize_i32(*v),
+        // Unreachable when combined with skip_serializing_if = "Option::is_none"
+        None => serializer.serialize_none(),
+    }
+}
+
+#[add_sal_topic_fields]
 #[derive(Debug, Default, Deserialize, Serialize, BaseSALTopic)]
 pub struct AckCmd {
     /// Acknowledgement code.
@@ -17,6 +29,13 @@ pub struct AckCmd {
     cmdtype: i32,
     /// Estimated timeout for the command.
     timeout: f64,
+    /// Optional salIndex
+    #[serde(
+        rename = "salIndex",
+        skip_serializing_if = "Option::is_none",
+        serialize_with = "serialize_some_i32"
+    )]
+    sal_index: Option<i32>,
 }
 
 impl AckCmd {
@@ -43,5 +62,10 @@ impl AckCmd {
 
     pub fn get_cmdtype(&self) -> i32 {
         self.cmdtype
+    }
+
+    pub fn with_sal_index(mut self, sal_index: i32) -> Self {
+        self.sal_index = Some(sal_index);
+        self
     }
 }
