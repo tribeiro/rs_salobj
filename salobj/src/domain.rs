@@ -150,17 +150,39 @@ impl Domain {
     }
 
     pub fn get_producer_configuration() -> ClientConfig {
-        ClientConfig::new()
+        Self::get_base_kafka_configuration()
             .set("bootstrap.servers", Domain::get_client_hosts()[0].clone())
             .clone()
     }
 
     pub fn get_consumer_configuration(&self) -> ClientConfig {
-        ClientConfig::new()
+        Self::get_base_kafka_configuration()
             .set("bootstrap.servers", Domain::get_client_hosts()[0].clone())
             .set("allow.auto.create.topics", "false")
             .set("auto.offset.reset", "earliest")
             .clone()
+    }
+
+    fn get_base_kafka_configuration() -> ClientConfig {
+        let mut client_config = ClientConfig::new();
+        if let (Ok(user_name), Ok(password)) = (
+            env::var("LSST_KAFKA_SECURITY_USERNAME"),
+            env::var("LSST_KAFKA_SECURITY_PASSWORD"),
+        ) {
+            client_config.set("sasl.username", user_name);
+            client_config.set("sasl.password", password);
+            if let Ok(security_protocol) = env::var("LSST_KAFKA_SECURITY_PROTOCOL") {
+                client_config.set("security.protocol", security_protocol);
+            } else {
+                client_config.set("security.protocol", "SASL_SSL");
+            }
+            if let Ok(sasl_mechanism) = env::var("LSST_KAFKA_SECURITY_MECHANISM") {
+                client_config.set("sasl.mechanism", sasl_mechanism);
+            } else {
+                client_config.set("sasl.mechanism", "SCRAM-SHA-512");
+            }
+        }
+        client_config
     }
 
     pub fn get_admin_client_configuration() -> ClientConfig {
