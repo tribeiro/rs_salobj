@@ -174,7 +174,11 @@ fn expand_topics(
             let fname = format_ident!("{}", name);
 
             let field_type = if count > 1 {
-                quote! { [#rust_type; #count] }
+                if count > 32 {
+                    quote! { Vec<#rust_type> }
+                } else {
+                    quote! { [#rust_type; #count] }
+                }
             } else {
                 quote! { #rust_type }
             };
