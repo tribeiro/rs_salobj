@@ -26,7 +26,7 @@ const DEFAULT_QUEUE_LEN: usize = 100;
 pub struct ReadTopic {
     /// The name of the topic.
     topic_name: String,
-    subject_name: String,
+    _subject_name: String,
     /// The name of the topic in the data cloud.
     topic_publish_name: String,
     /// Maximum number of historical items to read when starting up.
@@ -133,7 +133,7 @@ impl ReadTopic {
 
         ReadTopic {
             topic_name: topic_name.to_owned(),
-            subject_name,
+            _subject_name: subject_name,
             topic_publish_name: sal_info.make_schema_registry_topic_name(topic_name),
             max_history,
             data_queue: VecDeque::with_capacity(DEFAULT_QUEUE_LEN),
