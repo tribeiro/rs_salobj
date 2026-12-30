@@ -230,12 +230,13 @@ impl ReadTopic {
         if flush {
             self.flush();
         }
+
         if self.data_queue.is_empty() {
             let start = Instant::now();
             match self.pool(timeout).await {
                 Ok(n_messages) => {
                     let duration = start.elapsed();
-                    log::debug!(
+                    log::trace!(
                         "pop_front {} took {duration:?} to pool data. Got {n_messages} messages.",
                         self.topic_name
                     );
