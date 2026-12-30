@@ -13,6 +13,7 @@ use rdkafka::{
     consumer::{Consumer, StreamConsumer},
     error::KafkaResult,
     message::Message,
+    Offset, TopicPartitionList,
 };
 use schema_registry_converter::async_impl::avro::AvroDecoder;
 use std::collections::VecDeque;
@@ -93,10 +94,34 @@ impl ReadTopic {
         let subject_name = sal_info.make_schema_registry_topic_name(topic_name);
 
         if let Ok(consumer) = &consumer {
-            if let Err(error) = consumer.subscribe(&[&subject_name]) {
-                log::error!("Failed to subscribe to topic {subject_name}: {error}.");
+            // Assign the partition explicitly instead of subscribing. With
+            // `subscribe` the partition is only assigned after an asynchronous
+            // group rebalance, and with `auto.offset.reset=latest` any message
+            // published before that completes (e.g. a command ack) is skipped.
+            // Resolving the start offset from the high watermark now
+            // guarantees that every message published after this point is read.
+            let start_offset = if max_history == 0 {
+                match consumer.fetch_watermarks(&subject_name, 0, Duration::new(5, 0)) {
+                    Ok((_low, high)) => Offset::Offset(high),
+                    Err(error) => {
+                        log::warn!(
+                            "Failed to fetch {subject_name} watermarks: {error}; starting at end."
+                        );
+                        Offset::End
+                    }
+                }
             } else {
-                log::trace!("Subscribed to topic {subject_name}. Consumer configuration {consumer_configuration:?}.");
+                Offset::Beginning
+            };
+            let mut assignment = TopicPartitionList::new();
+            match assignment
+                .add_partition_offset(&subject_name, 0, start_offset)
+                .and_then(|_| consumer.assign(&assignment))
+            {
+                Ok(()) => log::trace!(
+                    "Assigned {subject_name}[0] at {start_offset:?}. Consumer configuration {consumer_configuration:?}."
+                ),
+                Err(error) => log::error!("Failed to assign topic {subject_name}: {error}."),
             }
             match consumer.fetch_metadata(Some(&subject_name), Duration::new(5, 0)) {
                 Ok(metadata) => log::trace!("{subject_name} metadata {metadata:?}"),
