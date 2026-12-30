@@ -259,46 +259,45 @@ impl ReadTopic {
     /// of the data queue, avoiding unnecessary reads.
     async fn pool(&mut self, timeout: std::time::Duration) -> SalObjResult<usize> {
         match &mut self.consumer {
-            Ok(consumer) => {
-                // for some reason I need to have this call for watermarks here or
-                // calling recv bellow will block and not make any progress.
-                let _ = consumer.fetch_watermarks(&self.subject_name, 0, timeout);
-                loop {
-                    match consumer.recv().await {
-                        Ok(message) => match self.decoder.decode(message.payload()).await {
-                            Ok(data) => {
-                                let data_value = data.value;
-                                if self.sal_index.is_some()
-                                    && !ReadTopic::same_index(&self.sal_index, &data_value)
-                                {
-                                    log::debug!(
+            Ok(consumer) => loop {
+                let received = match time::timeout(timeout, consumer.recv()).await {
+                    Ok(received) => received,
+                    Err(_) => {
+                        log::trace!("Timed out waiting for data on {}.", self.topic_name);
+                        return Ok(0);
+                    }
+                };
+                match received {
+                    Ok(message) => match self.decoder.decode(message.payload()).await {
+                        Ok(data) => {
+                            let data_value = data.value;
+                            if self.sal_index.is_some()
+                                && !ReadTopic::same_index(&self.sal_index, &data_value)
+                            {
+                                log::debug!(
                                         "Received data for a different index for {}. Expected {:?}, received {:?}. Discarding.",
                                         self.topic_name,
                                         self.sal_index,
                                         data_value,
                                     );
-                                    continue;
-                                }
-                                self.current_data = Some(data_value.clone());
-                                self.data_queue.push_back(data_value);
-                                log::trace!("Received data ok for {}!", self.topic_name);
-                                return Ok(1);
+                                continue;
                             }
-                            Err(error) => {
-                                log::error!(
-                                    "Error decoding message for {}: {error}",
-                                    self.topic_name
-                                );
-                                return Err(SalObjError::from_error(error));
-                            }
-                        },
+                            self.current_data = Some(data_value.clone());
+                            self.data_queue.push_back(data_value);
+                            log::trace!("Received data ok for {}!", self.topic_name);
+                            return Ok(1);
+                        }
                         Err(error) => {
-                            log::error!("Error receiving message for {}: {error}", self.topic_name);
+                            log::error!("Error decoding message for {}: {error}", self.topic_name);
                             return Err(SalObjError::from_error(error));
                         }
+                    },
+                    Err(error) => {
+                        log::error!("Error receiving message for {}: {error}", self.topic_name);
+                        return Err(SalObjError::from_error(error));
                     }
                 }
-            }
+            },
             Err(error) => {
                 log::error!("Error with consumer for {}: {error}", self.topic_name);
                 Err(SalObjError::new(&error.to_string()))
